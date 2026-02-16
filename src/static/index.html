@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chat Bot Challenge</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      margin: 0;
+      background: #f4f4f5;
+      color: #1f2937;
+    }
+    main {
+      max-width: 640px;
+      margin: 32px auto;
+      padding: 0 16px;
+    }
+    #messages {
+      height: 360px;
+      overflow-y: auto;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 12px;
+      background: #fff;
+      margin-bottom: 12px;
+    }
+    .message { margin: 8px 0; }
+    .user { color: #1d4ed8; }
+    .server { color: #166534; }
+    form { display: flex; gap: 8px; }
+    input {
+      flex: 1;
+      padding: 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 16px;
+    }
+    button {
+      padding: 10px 14px;
+      border: 0;
+      border-radius: 8px;
+      background: #111827;
+      color: white;
+      cursor: pointer;
+    }
+    .status {
+      margin: 0 0 10px;
+      color: #4b5563;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Chat Bot</h1>
+    <p class="status" id="status">Connecting...</p>
+    <div id="messages"></div>
+    <form id="message-form">
+      <input id="message-input" placeholder="Type a message" autocomplete="off" />
+      <button type="submit">Send</button>
+    </form>
+  </main>
+
+  <script>
+    const messagesEl = document.getElementById('messages');
+    const formEl = document.getElementById('message-form');
+    const inputEl = document.getElementById('message-input');
+    const statusEl = document.getElementById('status');
+
+    function renderMessage(message) {
+      const line = document.createElement('div');
+      line.className = `message ${message.role}`;
+      const label = message.role === 'user' ? 'You' : 'Server';
+      line.textContent = `${label}: ${message.text}`;
+      messagesEl.appendChild(line);
+    }
+
+    function scrollToBottom() {
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
+
+    const wsProtocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${wsProtocol}//${location.host}/ws`);
+
+    ws.onopen = () => {
+      statusEl.textContent = 'Connected';
+    };
+
+    ws.onclose = () => {
+      statusEl.textContent = 'Disconnected';
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === 'history') {
+        messagesEl.innerHTML = '';
+        data.messages.forEach(renderMessage);
+      }
+      if (data.type === 'message') {
+        renderMessage(data.user);
+        renderMessage(data.server);
+      }
+      scrollToBottom();
+    };
+
+    formEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const text = inputEl.value.trim();
+      if (!text || ws.readyState !== WebSocket.OPEN) {
+        return;
+      }
+      ws.send(JSON.stringify({ text }));
+      inputEl.value = '';
+    });
+  </script>
+</body>
+</html>
